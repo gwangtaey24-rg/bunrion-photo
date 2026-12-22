@@ -2,11 +2,16 @@
 // 로그인은 선택이다. 로그인하고 제보하면 '내 제보 현황'에서 내 제보를 모아 볼 수 있다.
 // 성공하면 ?next= 주소(없으면 /my-report)로 이동한다.
 
-import { Alert, Box, Button, Card, CardContent, Link, Stack, TextField, Typography } from '@mui/material';
+import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
+import { Alert, Box, Button, Card, CardContent, Divider, Link, Stack, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
 import { Link as RouterLink, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCitizenUser } from './citizenAuth';
 import { errorMessage, login, signup } from './mock';
+
+// 발표·시연용 주민 계정 (서버 store/demoCitizen.ts와 같은 값). 담당자 로그인의 데모 계정과 같은 방식이다.
+const DEMO_CITIZEN_EMAIL = 'citizen@bunrion.kr';
+const DEMO_CITIZEN_PW = 'bunrion1234';
 
 /** 다른 사이트로 튕겨 나가지 않게, 우리 사이트 안의 주소만 허용한다 */
 function safeNext(raw: string | null): string {
@@ -45,6 +50,12 @@ export function CitizenAuthPage({ mode }: { mode: 'login' | 'signup' }) {
       setError(errorMessage(err));
       setSubmitting(false);
     }
+  };
+
+  const handleDemoFill = () => {
+    setEmail(DEMO_CITIZEN_EMAIL);
+    setPassword(DEMO_CITIZEN_PW);
+    setError(null);
   };
 
   const otherMode = isSignup ? '/login' : '/signup';
@@ -112,6 +123,26 @@ export function CitizenAuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, textAlign: 'center' }}>
             로그인하지 않아도 제보할 수 있어요.
           </Typography>
+
+          {!isSignup && (
+            <>
+              <Divider sx={{ my: 3 }} />
+              <Stack spacing={1}>
+                <Button
+                  type="button"
+                  variant="outlined"
+                  startIcon={<AutoFixHighOutlinedIcon />}
+                  onClick={handleDemoFill}
+                  fullWidth
+                >
+                  발표·시연용 데모 계정 자동 입력
+                </Button>
+                <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                  시연 계정: {DEMO_CITIZEN_EMAIL} / {DEMO_CITIZEN_PW}
+                </Typography>
+              </Stack>
+            </>
+          )}
         </CardContent>
       </Card>
     </Box>

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from './app';
+import { DEMO_CITIZEN, seedDemoCitizen } from './store/demoCitizen';
 import { resetReports } from './store/reports';
 import { resetUsers } from './store/users';
 
@@ -91,5 +92,15 @@ describe('내 제보 목록', () => {
   it('잘못된 토큰으로 제보해도 제보는 접수된다 (로그인은 선택)', async () => {
     const res = await request(app).post('/api/reports').set('Authorization', 'Bearer abc').send(report);
     expect(res.status).toBe(201);
+  });
+});
+
+describe('시연용 주민 계정', () => {
+  it('데모 계정으로 로그인하면 접수·처리중·완료 제보 3건이 보인다', async () => {
+    seedDemoCitizen();
+    const login = await request(app).post('/api/auth/login').send({ email: DEMO_CITIZEN.email, password: DEMO_CITIZEN.password });
+    expect(login.status).toBe(200);
+    const mine = await request(app).get('/api/auth/me/reports').set('Authorization', `Bearer ${login.body.token}`);
+    expect(mine.body.map((r: { status: string }) => r.status).sort()).toEqual(['완료', '접수', '처리중'].sort());
   });
 });

@@ -5,7 +5,7 @@ import { Chip } from '@mui/material';
 import type { ReportStatus } from '../../../../shared/types';
 
 /** 제보 상태 색 (design-guide 3장 '제보 상태 색') */
-const STATUS_STYLE: Record<ReportStatus, { bg: string; color: string }> = {
+export const STATUS_STYLE: Record<ReportStatus, { bg: string; color: string }> = {
   접수: { bg: '#EFF6FF', color: '#1976D2' },
   처리중: { bg: '#FEF3C7', color: '#B45309' },
   완료: { bg: '#ECFDF5', color: '#047857' },
