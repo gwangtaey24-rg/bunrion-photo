@@ -21,6 +21,13 @@ const CATEGORY_TO_WASTE_TYPE: Record<string, WasteType> = {
   종이팩: '재활용폐기물',
   유리: '재활용폐기물',
   일반쓰레기: '일반폐기물',
+  금속: '재활용폐기물',
+  비닐: '재활용폐기물',
+  스티로폼: '재활용폐기물',
+  가전: '재활용폐기물',
+  '기타 자원': '재활용폐기물',
+  음식물: '음식물류폐기물',
+  '전지·조명': '생활계 유해폐기물',
 };
 
 export function wasteTypeOf(category: string): WasteType {

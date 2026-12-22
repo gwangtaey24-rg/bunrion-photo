@@ -5,7 +5,7 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FilterListOutlinedIcon from '@mui/icons-material/FilterListOutlined';
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined';
-import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import RestartAltOutlinedIcon from '@mui/icons-material/RestartAltOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import {
@@ -25,21 +25,23 @@ import {
   ListItemButton,
   MenuItem,
   Select,
+  Skeleton,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { getReports } from '../../api/reports';
 import {
   DAEJEON_DISTRICTS,
+  REPORT_STATUSES,
   REPORT_STATUS_STYLE,
   REPORT_TYPES,
   REPORT_TYPE_STYLE,
   extractReportDistrict,
   formatReportDateKst,
   getAdminDemoSession,
-  setAdminDemoSession,
+  isSuppressAdminReturnPath,
   type Report,
   type ReportDistrict,
   type ReportStatus,
@@ -93,19 +95,85 @@ function sortReports(reports: Report[], sortMode: SortMode): Report[] {
   });
 }
 
+const VALID_DISTRICTS: readonly ReportDistrict[] = [...DAEJEON_DISTRICTS, '기타'];
+
+function parseStatusParam(raw: string | null): ReportStatus | '' {
+  if (!raw) return '';
+  return REPORT_STATUSES.find((status) => status === raw) ?? '';
+}
+
+function parseTypeParam(raw: string | null): ReportType | '' {
+  if (!raw) return '';
+  return REPORT_TYPES.find((type) => type === raw) ?? '';
+}
+
+function parseDistrictParam(raw: string | null): ReportDistrict | '' {
+  if (!raw) return '';
+  return VALID_DISTRICTS.find((district) => district === raw) ?? '';
+}
+
+function parseSortParam(raw: string | null): SortMode {
+  if (raw === 'oldest' || raw === 'pending_first' || raw === 'newest') {
+    return raw;
+  }
+  return 'newest';
+}
+
+function formatFetchedTimeKst(date: Date): string {
+  const parts = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '00';
+  return `${get('hour')}:${get('minute')}:${get('second')}`;
+}
+
 export function AdminReportsPage() {
-  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ReportStatus | ''>('');
-  const [typeFilter, setTypeFilter] = useState<ReportType | ''>('');
-  const [districtFilter, setDistrictFilter] = useState<ReportDistrict | ''>('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
+  const statusFilter = parseStatusParam(searchParams.get('status'));
+  const typeFilter = parseTypeParam(searchParams.get('type'));
+  const districtFilter = parseDistrictParam(searchParams.get('district'));
+  const sortMode = parseSortParam(searchParams.get('sort'));
+  const urlQuery = searchParams.get('q') ?? '';
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [showDetailFilters, setShowDetailFilters] = useState(false);
   const mountedRef = useRef(true);
   const isLoggedIn = getAdminDemoSession();
+
+  const updateParam = useCallback(
+    (key: 'status' | 'type' | 'district' | 'sort' | 'q', value: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const shouldDelete = !value || (key === 'sort' && value === 'newest');
+          if (shouldDelete) {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const handleSearchChange = useCallback(
+    (nextValue: string) => {
+      setSearchQuery(nextValue);
+      updateParam('q', nextValue);
+    },
+    [updateParam],
+  );
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -114,6 +182,7 @@ export function AdminReportsPage() {
       const data = await getReports();
       if (!mountedRef.current) return;
       setReports(data);
+      setLastFetchedAt(formatFetchedTimeKst(new Date()));
     } catch (error) {
       if (!mountedRef.current) return;
       setErrorMessage(
@@ -127,12 +196,13 @@ export function AdminReportsPage() {
   }, []);
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     mountedRef.current = true;
     void loadReports();
     return () => {
       mountedRef.current = false;
     };
-  }, [loadReports]);
+  }, [isLoggedIn, loadReports]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -203,31 +273,43 @@ export function AdminReportsPage() {
 
   const handleToggleStatusCard = (target: ReportStatus | '') => {
     if (target === '') {
-      setStatusFilter('');
+      updateParam('status', '');
       return;
     }
-    setStatusFilter((prev) => (prev === target ? '' : target));
+    updateParam('status', statusFilter === target ? '' : target);
   };
 
   const handleResetFilters = () => {
-    setStatusFilter('');
-    setTypeFilter('');
-    setDistrictFilter('');
     setSearchQuery('');
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('status');
+        next.delete('type');
+        next.delete('district');
+        next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
   };
 
-  const handleLogout = () => {
-    setAdminDemoSession(false);
-    navigate('/admin/login');
-  };
+  if (!isLoggedIn) {
+    const redirectState = isSuppressAdminReturnPath()
+      ? undefined
+      : { from: `${location.pathname}${location.search}` };
+    return <Navigate to="/admin/login" replace state={redirectState} />;
+  }
+
+  const showInitialCardSkeleton = loading && reports.length === 0;
 
   return (
     <Stack spacing={2}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
+        spacing={1.5}
         useFlexGap
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
+        sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' } }}
       >
         <Box>
           <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', mb: 0.5 }}>
@@ -241,16 +323,34 @@ export function AdminReportsPage() {
           </Typography>
         </Box>
 
-        <Button
-          variant="outlined"
-          color="inherit"
-          size="small"
-          startIcon={<LogoutOutlinedIcon />}
-          onClick={handleLogout}
-          sx={{ color: 'text.secondary', borderColor: 'divider', bgcolor: 'background.paper' }}
+        <Stack
+          direction="row"
+          spacing={1.25}
+          useFlexGap
+          sx={{ alignItems: 'center', flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'flex-end' } }}
         >
-          {isLoggedIn ? '로그아웃' : '로그인 화면'}
-        </Button>
+          {lastFetchedAt && (
+            <Typography variant="caption" color="text.secondary" className="tabular-nums">
+              마지막 조회 {lastFetchedAt}
+            </Typography>
+          )}
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={loading}
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={() => void loadReports()}
+            sx={{
+              color: 'text.primary',
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+              px: 1.5,
+            }}
+          >
+            {loading ? '불러오는 중...' : '새로고침'}
+          </Button>
+        </Stack>
       </Stack>
 
       <Box
@@ -280,7 +380,7 @@ export function AdminReportsPage() {
                 전체 제보
               </Typography>
               <Typography variant="h2" className="tabular-nums" sx={{ mt: 0.25, fontSize: '1.35rem' }}>
-                {overallSummary.total}건
+                {showInitialCardSkeleton ? <Skeleton width={48} /> : `${overallSummary.total}건`}
               </Typography>
             </CardContent>
           </CardActionArea>
@@ -318,7 +418,7 @@ export function AdminReportsPage() {
                 className="tabular-nums"
                 sx={{ mt: 0.25, fontSize: '1.35rem', color: '#B91C1C' }}
               >
-                {overallSummary.pending}건
+                {showInitialCardSkeleton ? <Skeleton width={48} /> : `${overallSummary.pending}건`}
               </Typography>
             </CardContent>
           </CardActionArea>
@@ -356,7 +456,7 @@ export function AdminReportsPage() {
                 className="tabular-nums"
                 sx={{ mt: 0.25, fontSize: '1.35rem', color: '#1D4ED8' }}
               >
-                {overallSummary.inProgress}건
+                {showInitialCardSkeleton ? <Skeleton width={48} /> : `${overallSummary.inProgress}건`}
               </Typography>
             </CardContent>
           </CardActionArea>
@@ -394,7 +494,7 @@ export function AdminReportsPage() {
                   className="tabular-nums"
                   sx={{ fontWeight: 700, color: 'primary.dark' }}
                 >
-                  {overallSummary.completionRate}%
+                  {showInitialCardSkeleton ? <Skeleton width={32} /> : `${overallSummary.completionRate}%`}
                 </Typography>
               </Stack>
               <Typography
@@ -402,7 +502,7 @@ export function AdminReportsPage() {
                 className="tabular-nums"
                 sx={{ mt: 0.25, fontSize: '1.35rem', color: 'primary.dark' }}
               >
-                {overallSummary.completed}건
+                {showInitialCardSkeleton ? <Skeleton width={48} /> : `${overallSummary.completed}건`}
               </Typography>
               <LinearProgress
                 variant="determinate"
@@ -436,7 +536,7 @@ export function AdminReportsPage() {
               size="small"
               fullWidth
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="주소·내용·#번호 검색"
               aria-label="제보 검색"
               slotProps={{
@@ -451,7 +551,7 @@ export function AdminReportsPage() {
                       <IconButton
                         size="small"
                         aria-label="검색어 지우기"
-                        onClick={() => setSearchQuery('')}
+                        onClick={() => handleSearchChange('')}
                       >
                         <CloseOutlinedIcon sx={{ fontSize: 18 }} />
                       </IconButton>
@@ -472,7 +572,7 @@ export function AdminReportsPage() {
               <Select
                 size="small"
                 value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                onChange={(e) => updateParam('sort', e.target.value as SortMode)}
                 inputProps={{ 'aria-label': '제보 정렬 기준' }}
                 sx={{
                   minWidth: 132,
@@ -539,7 +639,7 @@ export function AdminReportsPage() {
                     clickable
                     size="small"
                     label="전체"
-                    onClick={() => setTypeFilter('')}
+                    onClick={() => updateParam('type', '')}
                     sx={{
                       fontWeight: 600,
                       bgcolor: typeFilter === '' ? '#0F172A' : '#F8FAFC',
@@ -559,7 +659,7 @@ export function AdminReportsPage() {
                         clickable
                         size="small"
                         label={type}
-                        onClick={() => setTypeFilter(selected ? '' : type)}
+                        onClick={() => updateParam('type', selected ? '' : type)}
                         sx={{
                           fontWeight: 600,
                           bgcolor: selected ? 'secondary.main' : '#F8FAFC',
@@ -595,7 +695,7 @@ export function AdminReportsPage() {
                           전체 {districtBaseReports.length}
                         </Box>
                       }
-                      onClick={() => setDistrictFilter('')}
+                      onClick={() => updateParam('district', '')}
                       sx={{
                         fontWeight: 600,
                         bgcolor: districtFilter === '' ? 'primary.main' : '#F8FAFC',
@@ -619,7 +719,7 @@ export function AdminReportsPage() {
                               {district} {districtCounts[district]}
                             </Box>
                           }
-                          onClick={() => setDistrictFilter(selected ? '' : district)}
+                          onClick={() => updateParam('district', selected ? '' : district)}
                           sx={{
                             fontWeight: 600,
                             bgcolor: selected ? 'primary.light' : '#F8FAFC',
@@ -668,11 +768,46 @@ export function AdminReportsPage() {
 
       <Card>
         {loading ? (
-          <CardContent sx={{ py: 6, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
-              제보 목록을 불러오는 중입니다...
-            </Typography>
-          </CardContent>
+          <List disablePadding aria-label="제보 목록 불러오는 중">
+            {[0, 1, 2, 3].map((rowIdx) => (
+              <Box key={rowIdx}>
+                {rowIdx > 0 && <Divider />}
+                <Box
+                  sx={{
+                    px: { xs: 2, sm: 3 },
+                    py: 2,
+                    display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    alignItems: { xs: 'stretch', sm: 'center' },
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                  }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', mb: 1 }}>
+                      <Skeleton variant="text" width={28} height={20} />
+                      <Skeleton variant="rounded" width={54} height={22} />
+                      <Skeleton variant="text" width="42%" height={20} />
+                    </Stack>
+                    <Skeleton variant="text" width="76%" height={20} />
+                  </Box>
+                  <Stack
+                    direction="row"
+                    spacing={1.25}
+                    useFlexGap
+                    sx={{
+                      alignItems: 'center',
+                      justifyContent: { xs: 'space-between', sm: 'flex-end' },
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Skeleton variant="text" width={104} height={18} />
+                    <Skeleton variant="rounded" width={48} height={24} />
+                  </Stack>
+                </Box>
+              </Box>
+            ))}
+          </List>
         ) : errorMessage && reports.length === 0 ? (
           <CardContent sx={{ py: 6, textAlign: 'center' }}>
             <Stack spacing={2} sx={{ alignItems: 'center' }}>
@@ -717,7 +852,7 @@ export function AdminReportsPage() {
                   <ListItemButton
                     component={RouterLink}
                     to={`/admin/reports/${report.id}`}
-                    state={{ orderedIds }}
+                    state={{ orderedIds, listSearch: location.search }}
                     sx={{
                       px: { xs: 2, sm: 3 },
                       py: 2,

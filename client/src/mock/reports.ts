@@ -1,17 +1,16 @@
 import {
   REPORT_STATUSES,
   REPORT_TYPES,
-  type ErrorResponse,
   type Report,
   type ReportStatus,
   type ReportType,
-  type UpdateReportStatusBody,
 } from '../../../shared/types';
 
 export { REPORT_STATUSES, REPORT_TYPES };
-export type { ErrorResponse, Report, ReportStatus, ReportType, UpdateReportStatusBody };
+export type { Report, ReportStatus, ReportType };
 
 const ADMIN_AUTH_STORAGE_KEY = 'bunrion_admin_demo_auth';
+export const ADMIN_AUTH_CHANGE_EVENT = 'bunrion-admin-auth-change';
 
 /** API 연결 전 화면 레이아웃 확인용 참고 데이터 상수 */
 export const MOCK_REPORTS: Report[] = [
@@ -90,17 +89,40 @@ export function getAdminDemoSession(): boolean {
   }
 }
 
+let suppressNextAdminReturnPath = false;
+
+export function isSuppressAdminReturnPath(): boolean {
+  return suppressNextAdminReturnPath;
+}
+
+export function resetSuppressAdminReturnPath(): void {
+  suppressNextAdminReturnPath = false;
+}
+
 export function setAdminDemoSession(loggedIn: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     if (loggedIn) {
+      suppressNextAdminReturnPath = false;
       window.sessionStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
     } else {
+      suppressNextAdminReturnPath = true;
       window.sessionStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
     }
+    window.dispatchEvent(new Event(ADMIN_AUTH_CHANGE_EVENT));
   } catch {
     // ignore storage errors
   }
+}
+
+export function subscribeAdminAuthChange(listener: () => void): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+  window.addEventListener(ADMIN_AUTH_CHANGE_EVENT, listener);
+  return () => {
+    window.removeEventListener(ADMIN_AUTH_CHANGE_EVENT, listener);
+  };
 }
 
 export function formatReportDateKst(isoString: string): string {
