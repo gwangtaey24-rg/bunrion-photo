@@ -22,6 +22,7 @@ import { useEffect, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import type { Item } from '../../../../shared/types';
 import { CategoryChip, CommonMistakeChip } from './citizenUi';
+import { InstallAppBanner } from './InstallAppBanner';
 import { errorMessage, getItems } from './mock';
 import { WasteTypeIcon, wasteTypeColors } from './WasteTypeIcon';
 import { WASTE_TYPES, parseWasteType, wasteTypeOf, type WasteType } from './wasteTypes';
@@ -69,6 +70,7 @@ export function HomePage() {
 
   return (
     <Stack spacing={3}>
+      <InstallAppBanner />
       <Box>
         <Typography variant="h1" gutterBottom>
           어떻게 버려야 할까요?
