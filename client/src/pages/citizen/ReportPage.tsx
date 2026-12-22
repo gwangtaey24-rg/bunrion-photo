@@ -17,12 +17,13 @@ import { useState, type FormEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
 import { createReport, errorMessage } from './mock';
-import { ReportPhotoField } from './ReportPhotoField'; // [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제
+import { ReportPhotoField } from './ReportPhotoField';
 
 export function ReportPage() {
   const [type, setType] = useState<ReportType>('무단투기');
   const [content, setContent] = useState('');
   const [address, setAddress] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [touched, setTouched] = useState({ content: false, address: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,14 @@ export function ReportPage() {
     setSubmitting(true);
     setError(null);
     try {
-      setCreated(await createReport({ type, content: content.trim(), address: address.trim() }));
+      setCreated(
+        await createReport({
+          type,
+          content: content.trim(),
+          address: address.trim(),
+          ...(photos.length > 0 && { photos }),
+        }),
+      );
     } catch (err) {
       setError(errorMessage(err)); // 서버 오류 문구를 그대로 보여 준다
     } finally {
@@ -52,6 +60,7 @@ export function ReportPage() {
     setType('무단투기');
     setContent('');
     setAddress('');
+    setPhotos([]);
     setTouched({ content: false, address: false });
     setError(null);
     setCreated(null);
@@ -154,7 +163,7 @@ export function ReportPage() {
               helperText={touched.address && addressEmpty ? '주소를 입력해 주세요.' : ' '}
             />
 
-            <ReportPhotoField /> {/* [사진 올리기] 임시 기능 — 제거 시 이 줄 삭제 */}
+            <ReportPhotoField photos={photos} onChange={setPhotos} disabled={submitting} />
 
             {error && <Alert severity="error">{error}</Alert>}
 

@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getReport, getReports, updateReportStatus } from '../../api/reports';
+import { ReportPhotos } from '../citizen/ReportPhotoField';
 import {
   REPORT_STATUSES,
   REPORT_STATUS_STYLE,
@@ -531,6 +532,15 @@ export function AdminReportDetailPage() {
                   <Typography variant="body1">{report.content}</Typography>
                 </Box>
               </Box>
+
+              {report.photos && report.photos.length > 0 && (
+                <Box>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 0.75 }}>
+                    첨부 사진 {report.photos.length}장
+                  </Typography>
+                  <ReportPhotos photos={report.photos} />
+                </Box>
+              )}
 
               {report.urgency && (
                 <Box>

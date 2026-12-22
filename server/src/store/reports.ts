@@ -15,6 +15,7 @@ export function createReport(body: CreateReportBody): Report {
     createdAt: new Date().toISOString(),
     // urgency는 넣지 않는다 (나중에 Azure AI가 채울 자리)
   };
+  if (body.photos && body.photos.length > 0) report.photos = body.photos; // 사진이 없으면 칸 자체를 두지 않는다
   reports.push(report);
   return report;
 }

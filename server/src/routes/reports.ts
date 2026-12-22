@@ -31,6 +31,17 @@ const createReportSchema = z.object({
     .string({ error: '주소를 입력해 주세요.' })
     .trim()
     .min(1, { error: '주소를 입력해 주세요.' }),
+  // 사진은 선택. 화면에서 줄인 JPEG/PNG/WebP 사진을 data URL 문자열로 받는다 (최대 3장, 한 장 약 1.5MB 이하)
+  photos: z
+    .array(
+      z
+        .string({ error: '사진 형식이 올바르지 않습니다.' })
+        .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, { error: '사진 형식이 올바르지 않습니다.' })
+        .max(2_000_000, { error: '사진 한 장의 용량이 너무 커요.' }),
+      { error: '사진 형식이 올바르지 않습니다.' },
+    )
+    .max(3, { error: '사진은 최대 3장까지 보낼 수 있어요.' })
+    .optional(),
 });
 
 const updateStatusSchema = z.object({

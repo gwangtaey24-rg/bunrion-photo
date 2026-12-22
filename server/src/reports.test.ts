@@ -114,3 +114,41 @@ describe('GET·PATCH /api/reports/:id 오류', () => {
     expect((await request(app).patch('/api/reports/1').send({ status: '끝남' })).status).toBe(400);
   });
 });
+
+describe('제보 사진 (photos)', () => {
+  const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+
+  it('사진을 보내면 저장되고 조회할 때도 함께 온다', async () => {
+    const res = await request(app).post('/api/reports').send({ ...valid, photos: [photo, photo] });
+    expect(res.status).toBe(201);
+    expect(res.body.photos).toEqual([photo, photo]);
+
+    const saved = await request(app).get(`/api/reports/${res.body.id}`);
+    expect(saved.body.photos).toEqual([photo, photo]);
+  });
+
+  it('사진이 없거나 빈 배열이면 photos 칸이 없다', async () => {
+    const none = await request(app).post('/api/reports').send(valid);
+    const empty = await request(app).post('/api/reports').send({ ...valid, photos: [] });
+    expect(none.body).not.toHaveProperty('photos');
+    expect(empty.body).not.toHaveProperty('photos');
+  });
+
+  it.each([
+    ['4장 이상', [photo, photo, photo, photo]],
+    ['이미지가 아닌 문자열', ['data:text/plain;base64,aGVsbG8=']],
+    ['주소(URL) 문자열', ['https://example.com/a.jpg']],
+    ['배열이 아님', photo],
+  ])('%s이면 400', async (_label, photos) => {
+    const res = await request(app).post('/api/reports').send({ ...valid, photos });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBeTypeOf('string');
+  });
+
+  it('요청 전체가 5MB를 넘으면 413과 { error }', async () => {
+    const huge = `data:image/jpeg;base64,${'A'.repeat(6_000_000)}`;
+    const res = await request(app).post('/api/reports').send({ ...valid, photos: [huge] });
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBeTypeOf('string');
+  });
+});

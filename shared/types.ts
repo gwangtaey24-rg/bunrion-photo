@@ -26,6 +26,7 @@ export type Report = {
   status: ReportStatus; // 처리 상태 (새 신고는 '접수'로 시작)
   createdAt: string; // 신고 시각, ISO 8601 형식 (예: "2026-12-19T12:00:00.000Z")
   urgency?: 1 | 2 | 3; // 긴급도 (1 낮음 ~ 3 높음) — 지금은 비워 두고, 나중에 Azure AI가 채울 자리
+  photos?: string[]; // 제보 사진 (data URL, 최대 3장). 사진이 없으면 이 칸이 없다
 };
 
 // ---- 아래는 편의용 추가 항목 (위 타입 이름은 그대로 두고 덧붙인 것) ----
@@ -39,6 +40,7 @@ export type CreateReportBody = {
   type: ReportType; // 신고 종류
   content: string; // 신고 내용
   address: string; // 신고 위치 주소
+  photos?: string[]; // 제보 사진 (선택, 최대 3장). 'data:image/jpeg;base64,...' 형식
 };
 
 /** PATCH /api/reports/:id 요청 body */

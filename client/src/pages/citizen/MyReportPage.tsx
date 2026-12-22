@@ -20,6 +20,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
 import { StatusChip } from './citizenUi';
 import { errorMessage, getReport } from './mock';
+import { ReportPhotos } from './ReportPhotoField';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -173,6 +174,8 @@ function ReportStatusCard({ report }: { report: Report }) {
             <InfoRow label="주소" value={report.address} />
             <InfoRow label="등록 시각" value={formatDate(report.createdAt)} />
           </Stack>
+
+          {report.photos && report.photos.length > 0 && <ReportPhotos photos={report.photos} />}
         </Stack>
       </CardContent>
     </Card>
