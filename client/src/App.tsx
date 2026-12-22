@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import MenuOutlinedIcon from '@mui/icons-material/MenuOutlined';
@@ -37,8 +38,11 @@ import {
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminReportDetailPage } from './pages/admin/AdminReportDetailPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { CitizenAuthPage } from './pages/citizen/CitizenAuthPage';
+import { useCitizenUser } from './pages/citizen/citizenAuth';
 import { HomePage } from './pages/citizen/HomePage';
 import { ItemDetailPage } from './pages/citizen/ItemDetailPage';
+import { logout as citizenLogout } from './pages/citizen/mock';
 import { MyReportPage } from './pages/citizen/MyReportPage';
 import { ReportPage } from './pages/citizen/ReportPage';
 import { WasteTypeIcon } from './pages/citizen/WasteTypeIcon';
@@ -61,6 +65,8 @@ export function App() {
   const selectedWasteType = pathname === '/' ? parseWasteType(searchParams.get('type')) : null;
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => getAdminDemoSession());
+  const citizenUser = useCitizenUser();
+  const isCitizenAuthActive = pathname === '/login' || pathname === '/signup';
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileWasteOpen, setMobileWasteOpen] = useState(false);
 
@@ -84,6 +90,12 @@ export function App() {
   const handleMobileNavigate = (to: string) => {
     closeMobileDrawer();
     navigate(to);
+  };
+
+  const handleCitizenLogout = () => {
+    closeMobileDrawer();
+    void citizenLogout();
+    navigate('/', { replace: true });
   };
 
   const handleAdminLogout = () => {
@@ -146,6 +158,40 @@ export function App() {
                   </Button>
                 );
               })}
+
+              {citizenUser ? (
+                <>
+                  <Typography
+                    variant="body2"
+                    sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.primary', fontWeight: 600, px: 1 }}
+                  >
+                    <AccountCircleOutlinedIcon fontSize="small" sx={{ color: 'primary.main' }} />
+                    {citizenUser.name}님
+                  </Typography>
+                  <Button
+                    size="small"
+                    onClick={handleCitizenLogout}
+                    sx={{ px: 1.25, py: 0.75, color: 'text.secondary', '&:hover': { bgcolor: '#F1F5F9', color: 'text.primary' } }}
+                  >
+                    로그아웃
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  component={RouterLink}
+                  to="/login"
+                  size="small"
+                  sx={{
+                    px: 1.75,
+                    py: 0.75,
+                    color: isCitizenAuthActive ? 'primary.dark' : 'text.secondary',
+                    bgcolor: isCitizenAuthActive ? 'primary.light' : 'transparent',
+                    '&:hover': { bgcolor: isCitizenAuthActive ? 'primary.light' : '#F1F5F9', color: 'text.primary' },
+                  }}
+                >
+                  로그인
+                </Button>
+              )}
 
               <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1 }} />
 
@@ -315,6 +361,40 @@ export function App() {
             );
           })}
 
+          {citizenUser ? (
+            <>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1 }}>
+                <AccountCircleOutlinedIcon fontSize="small" sx={{ color: 'primary.main' }} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {citizenUser.name}님
+                </Typography>
+              </Box>
+              <ListItemButton onClick={handleCitizenLogout} sx={{ borderRadius: 1.5, mb: 0.5, color: 'text.secondary' }}>
+                <ListItemIcon sx={{ minWidth: 32, color: 'text.secondary' }}>
+                  <LogoutOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="로그아웃" slotProps={{ primary: { sx: { fontWeight: 500 } } }} />
+              </ListItemButton>
+            </>
+          ) : (
+            <ListItemButton
+              component={RouterLink}
+              to="/login"
+              selected={isCitizenAuthActive}
+              onClick={closeMobileDrawer}
+              sx={{
+                borderRadius: 1.5,
+                mb: 0.5,
+                '&.Mui-selected': { bgcolor: 'primary.light', color: 'primary.dark' },
+              }}
+            >
+              <ListItemText
+                primary="로그인 · 회원가입"
+                slotProps={{ primary: { sx: { fontWeight: isCitizenAuthActive ? 700 : 500 } } }}
+              />
+            </ListItemButton>
+          )}
+
           <Divider sx={{ my: 1 }} />
 
           <ListItemButton
@@ -361,6 +441,8 @@ export function App() {
           <Route path="/items/:id" element={<ItemDetailPage />} />
           <Route path="/report" element={<ReportPage />} />
           <Route path="/my-report" element={<MyReportPage />} />
+          <Route path="/login" element={<CitizenAuthPage key="login" mode="login" />} />
+          <Route path="/signup" element={<CitizenAuthPage key="signup" mode="signup" />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin/reports" element={<AdminReportsPage />} />
           <Route path="/admin/reports/:id" element={<AdminReportDetailPage />} />

@@ -6,6 +6,7 @@ import {
   type ReportStatus,
   type ReportType,
 } from '../../shared/types';
+import { authRouter } from './routes/auth';
 import { itemsRouter } from './routes/items';
 import { reportsRouter } from './routes/reports';
 
@@ -32,6 +33,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/items', itemsRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/auth', authRouter);
 
 // 에러 처리 미들웨어 (반드시 모든 라우터 뒤, 인자 4개)
 // 깨진 JSON 요청은 express.json()이 에러를 내는데, 그대로 두면 HTML 에러 페이지가 나간다

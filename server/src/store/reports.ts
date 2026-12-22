@@ -4,8 +4,10 @@ import type { CreateReportBody, Report, ReportStatus, ReportType } from '../../.
 // 서버를 끄면 사라지지만 시연에는 충분하다 (로드맵 결정). 나중에 DB로 바꿀 때 이 파일만 고치면 된다.
 let reports: Report[] = [];
 let nextId = 1;
+// 제보 번호 → 제보한 주민 회원 번호 (로그인하고 낸 제보만). 응답(Report)에는 넣지 않는다.
+const owners = new Map<number, number>();
 
-export function createReport(body: CreateReportBody): Report {
+export function createReport(body: CreateReportBody, ownerId?: number): Report {
   const report: Report = {
     id: nextId++,
     type: body.type,
@@ -17,7 +19,13 @@ export function createReport(body: CreateReportBody): Report {
   };
   if (body.photos && body.photos.length > 0) report.photos = body.photos; // 사진이 없으면 칸 자체를 두지 않는다
   reports.push(report);
+  if (ownerId !== undefined) owners.set(report.id, ownerId);
   return report;
+}
+
+/** 한 주민이 낸 제보 목록 (최신순) */
+export function listReportsByOwner(ownerId: number): Report[] {
+  return listReports({}).filter((r) => owners.get(r.id) === ownerId);
 }
 
 export function listReports(filter: { type?: ReportType; status?: ReportStatus }): Report[] {
@@ -41,6 +49,7 @@ export function updateReportStatus(id: number, status: ReportStatus): Report | u
 export function resetReports(): void {
   reports = [];
   nextId = 1;
+  owners.clear();
 }
 
 // 시연용 샘플 제보 (서버가 켜질 때 index.ts에서 한 번 넣는다)

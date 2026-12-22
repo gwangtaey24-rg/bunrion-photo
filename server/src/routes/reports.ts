@@ -8,6 +8,7 @@ import {
   type ReportType,
 } from '../../../shared/types';
 import { createReport, findReport, listReports, updateReportStatus } from '../store/reports';
+import { currentUser } from '../auth/currentUser';
 import { parseId } from '../utils/parseId';
 
 // /api/reports 아래의 주소들을 담당하는 라우터
@@ -60,7 +61,8 @@ reportsRouter.post('/', (req, res) => {
     sendError(res, 400, parsed.error.issues[0].message); // 첫 번째 문제만 알려 준다
     return;
   }
-  res.status(201).json(createReport(parsed.data));
+  // 로그인한 주민이 낸 제보면 그 회원의 제보로 기록한다 (로그인 없이도 제보는 가능)
+  res.status(201).json(createReport(parsed.data, currentUser(req)?.id));
 });
 
 // GET /api/reports?type=&status= → Report[]

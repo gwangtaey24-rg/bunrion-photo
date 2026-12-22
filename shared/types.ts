@@ -52,3 +52,31 @@ export type UpdateReportStatusBody = {
 export type ErrorResponse = {
   error: string; // 사람이 읽을 수 있는 에러 메시지
 };
+
+// ---- 주민 회원 (회원가입·로그인) ----
+
+/** 로그인한 주민 정보 (비밀번호는 절대 담지 않는다) */
+export type AuthUser = {
+  id: number; // 회원 고유 번호 (서버가 자동 부여)
+  name: string; // 이름(닉네임)
+  email: string; // 로그인 아이디로 쓰는 이메일
+};
+
+/** POST /api/auth/signup 요청 body */
+export type SignupBody = {
+  name: string;
+  email: string;
+  password: string; // 8자 이상
+};
+
+/** POST /api/auth/login 요청 body */
+export type LoginBody = {
+  email: string;
+  password: string;
+};
+
+/** 회원가입·로그인 성공 응답. 이후 요청에 'Authorization: Bearer {token}' 을 붙인다 */
+export type AuthResponse = {
+  token: string;
+  user: AuthUser;
+};

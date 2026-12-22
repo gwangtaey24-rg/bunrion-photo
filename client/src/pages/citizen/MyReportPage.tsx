@@ -1,5 +1,6 @@
 // 화면 4 · 내 제보 (/my-report)
-// 배치: 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각) (docs/design-guide.md 5장)
+// 배치: (로그인했으면) 내 제보 목록 → 제보 번호 입력 + 조회 → 결과 카드(종류, 내용, 주소, 상태 칩, 등록 시각)
+// (docs/design-guide.md 5장). 로그인은 선택이라, 로그인하지 않아도 번호로 조회할 수 있다.
 
 import {
   Alert,
@@ -8,6 +9,9 @@ import {
   Card,
   CardContent,
   Divider,
+  Link,
+  List,
+  ListItemButton,
   Stack,
   Step,
   StepLabel,
@@ -18,8 +22,9 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { REPORT_STATUSES, type Report } from '../../../../shared/types';
+import { useCitizenUser, saveCitizenSession } from './citizenAuth';
 import { StatusChip } from './citizenUi';
-import { errorMessage, getReport } from './mock';
+import { ApiError, errorMessage, getMyReports, getReport } from './mock';
 import { ReportPhotos } from './ReportPhotoField';
 
 function formatDate(iso: string) {
@@ -91,6 +96,8 @@ export function MyReportPage() {
         </Typography>
       </Box>
 
+      <MyReportList selectedId={idFromUrl} onSelect={(id) => setSearchParams({ id: String(id) })} />
+
       <Card>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
           <Stack
@@ -138,6 +145,97 @@ export function MyReportPage() {
 
       {report && <ReportStatusCard report={report} />}
     </Stack>
+  );
+}
+
+/** 로그인한 주민의 제보 목록. 로그인하지 않았으면 로그인 안내를 보여 준다. */
+function MyReportList({ selectedId, onSelect }: { selectedId: string; onSelect: (id: number) => void }) {
+  const user = useCitizenUser();
+  const [reports, setReports] = useState<Report[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let ignore = false;
+    setReports(null);
+    setError(null);
+    getMyReports()
+      .then((result) => {
+        if (!ignore) setReports(result);
+      })
+      .catch((err: unknown) => {
+        if (ignore) return;
+        // 서버를 다시 켜면 로그인 정보가 사라진다 → 이 브라우저도 로그아웃 처리
+        if (err instanceof ApiError && err.status === 401) saveCitizenSession(null);
+        else setError(errorMessage(err));
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [user, selectedId]); // 상세를 열 때마다 목록 상태도 새로 고친다
+
+  if (!user) {
+    return (
+      <Alert
+        severity="info"
+        action={
+          <Button component={RouterLink} to="/login?next=/my-report" color="inherit" size="small">
+            로그인
+          </Button>
+        }
+      >
+        로그인하고 제보하면 번호를 몰라도 내 제보를 여기서 모아 볼 수 있어요.
+      </Alert>
+    );
+  }
+
+  return (
+    <Card component="section">
+      <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+        <Typography variant="h2" sx={{ mb: 1.5 }}>
+          {user.name}님의 제보{' '}
+          {reports && (
+            <Typography component="span" color="text.secondary" sx={{ fontWeight: 400 }}>
+              {reports.length}건
+            </Typography>
+          )}
+        </Typography>
+
+        {error && <Alert severity="error">{error}</Alert>}
+        {!error && reports === null && <Typography color="text.secondary">불러오는 중…</Typography>}
+        {reports && reports.length === 0 && (
+          <Typography color="text.secondary">
+            아직 낸 제보가 없어요.{' '}
+            <Link component={RouterLink} to="/report" sx={{ fontWeight: 600 }}>
+              제보하러 가기
+            </Link>
+          </Typography>
+        )}
+
+        {reports && reports.length > 0 && (
+          <List disablePadding sx={{ mx: { xs: -1, sm: -1.5 } }}>
+            {reports.map((r) => (
+              <ListItemButton
+                key={r.id}
+                selected={String(r.id) === selectedId}
+                onClick={() => onSelect(r.id)}
+                sx={{ borderRadius: 2, gap: 1.5, alignItems: 'center' }}
+              >
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    {r.id}번 · {r.type} · {formatDate(r.createdAt)}
+                  </Typography>
+                  <Typography noWrap sx={{ fontWeight: 600 }}>
+                    {r.content}
+                  </Typography>
+                </Box>
+                <StatusChip status={r.status} />
+              </ListItemButton>
+            ))}
+          </List>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

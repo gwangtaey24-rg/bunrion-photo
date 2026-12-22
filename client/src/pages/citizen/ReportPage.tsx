@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   CardContent,
+  Link,
   MenuItem,
   Stack,
   TextField,
@@ -16,6 +17,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { REPORT_TYPES, type Report, type ReportType } from '../../../../shared/types';
+import { useCitizenUser } from './citizenAuth';
 import { createReport, errorMessage } from './mock';
 import { ReportPhotoField } from './ReportPhotoField';
 
@@ -28,6 +30,7 @@ export function ReportPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Report | null>(null);
+  const user = useCitizenUser();
 
   // 서버가 공백만 있는 값도 거부하므로 화면에서도 trim 기준으로 막는다 (shared/API.md 3번).
   const contentEmpty = content.trim().length === 0;
@@ -166,6 +169,19 @@ export function ReportPage() {
             <ReportPhotoField photos={photos} onChange={setPhotos} disabled={submitting} />
 
             {error && <Alert severity="error">{error}</Alert>}
+
+            <Typography variant="body2" color="text.secondary">
+              {user ? (
+                <>{user.name}님의 제보로 저장돼요. '내 제보 현황'에서 모아 볼 수 있어요.</>
+              ) : (
+                <>
+                  <Link component={RouterLink} to="/login?next=/report" sx={{ fontWeight: 600 }}>
+                    로그인
+                  </Link>
+                  하고 제보하면 번호를 몰라도 내 제보를 모아 볼 수 있어요. (로그인은 선택)
+                </>
+              )}
+            </Typography>
 
             <Button type="submit" variant="contained" size="large" disabled={!canSubmit}>
               {submitting ? '제출 중…' : '제보 제출'}
